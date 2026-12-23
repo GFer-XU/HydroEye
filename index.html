@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水库之眼 HydroEye — 中国水库分布与周边人地环境空间智能监测平台</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ======================================================================
+       Top Command Bar & NL2GIS Natural Language Spatial Query Copilot
+       ====================================================================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M3 17c3-2 6-2 9 0s6 2 9 0" />
+          <path d="M3 12c3-2 6-2 9 0s6 2 9 0" />
+          <circle cx="12" cy="6" r="2.5" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>水库之眼 · HydroEye</h1>
+        <p>中国 920 座水库分布与周边多尺度人地环境空间智能平台</p>
+      </div>
+    </div>
+
+    <div class="nl-bar-wrap" id="nlWrap">
+      <div class="nl-input-box">
+        <span class="nl-icon">NL2GIS</span>
+        <input
+          type="text"
+          id="nlInput"
+          class="nl-input"
+          autocomplete="off"
+          placeholder="输入场址名（三峡 / 龙羊峡 / 5062）或自然语言空间提问（如：周边20km人口超200万的防洪水库）..."
+        />
+        <button type="button" id="btnNlClear" class="btn-nl-clear" style="display:none">清除</button>
+        <button type="button" id="btnNlPreset" class="btn-nl-preset">提问示例 ▾</button>
+        <button type="button" id="btnNlRun" class="btn-nl-run">空间检索</button>
+      </div>
+
+      <div class="nl-dropdown" id="nlDropdown">
+        <div class="nl-drop-title">
+          <span>一键自然语言空间检索示例（支持复合空间规则与排序）</span>
+          <span>快捷键 Ctrl + K</span>
+        </div>
+        <div class="nl-preset-grid" id="nlPresetGrid"></div>
+        <div class="nl-quick-results" id="nlQuickResults"></div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <nav class="mode-tabs" aria-label="功能模式切换">
+        <button type="button" class="mode-tab active" data-mode="overview">全域监测</button>
+        <button type="button" class="mode-tab" data-mode="site">场址穿透</button>
+        <button type="button" class="mode-tab" data-mode="geoai">GeoAI 谱系</button>
+        <button type="button" class="mode-tab" data-mode="lab">方法论沙盘</button>
+      </nav>
+      <button type="button" id="btnTheater" class="btn-icon-top" title="全屏地图沉浸模式">全屏地图</button>
+      <button type="button" id="btnTheme" class="btn-icon-top">🌙 遥感暗夜</button>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       Main 3-Column Spatial Intelligence Workbench
+       ====================================================================== -->
+  <main class="workbench" id="workbench">
+    <!-- Left Cartographic Controls & Benchmark Quick-Jumps -->
+    <aside class="left-rail">
+      <div class="filter-banner" id="filterBanner">
+        <div class="filter-banner-top">
+          <span>当前激活空间过滤条件</span>
+          <button type="button" id="btnClearFilters" class="pill-btn" style="padding:1px 7px;font-size:10.8px">重置全部</button>
+        </div>
+        <div class="filter-chips" id="filterChips"></div>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">当前样本集实时指标</span>
+          <span class="card-tag">动态重算</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">收录水库样本</div>
+            <div class="kpi-val" id="kpiCount">920<span class="kpi-unit">/ 920 座</span></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">累计总库容</div>
+            <div class="kpi-val" id="kpiCap">6854.9<span class="kpi-unit">亿 m³</span></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">20km 人口中位数</div>
+            <div class="kpi-val" id="kpiPop">42.35<span class="kpi-unit">万人</span></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">10km NDVI 中位数</div>
+            <div class="kpi-val" id="kpiNdvi">0.534</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">多维专题图层编码</span>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="selProvMetric">省级行政区分级设色底图</label>
+          <select id="selProvMetric" class="ctrl-select">
+            <option value="cap100" selected>省级水库总库容（坝址归属，亿 m³）</option>
+            <option value="n">省级收录水库数量（座）</option>
+            <option value="altCap">省级水库总库容（最大库面归属）</option>
+            <option value="dCap">跨省归属口径库容变化差值（ΔCap）</option>
+            <option value="none">无分级底色（仅显示省界轮廓）</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="selPointColor">水库场址符号色彩映射</label>
+          <select id="selPointColor" class="ctrl-select">
+            <option value="cluster" selected>GeoAI 无监督聚类四大空间谱系</option>
+            <option value="use">水库主要功能用途（MAIN_USE）</option>
+            <option value="v10">近岸 0–10 km 多年平均 NDVI</option>
+            <option value="diff">跨尺度植被梯度 Diff (V50 − V10)</option>
+            <option value="g20Dens">周边 20 km 地均 GDP 密度</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label class="ctrl-label" for="selPointSize">水库场址符号半径映射</label>
+          <select id="selPointSize" class="ctrl-select">
+            <option value="cap" selected>按水库总库容规模（CAP_MCM）</option>
+            <option value="p20">按周边 20 km 人口总量（P20）</option>
+            <option value="expScore">按人地综合暴露度指数（0–100）</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">外缘测地线缓冲带与参考层</span>
+          <span class="card-tag">OUTSIDE_ONLY</span>
+        </div>
+        <div class="check-grid">
+          <label class="check-item"><input type="checkbox" id="chkRing10" checked /> 外扩 10 km 环</label>
+          <label class="check-item"><input type="checkbox" id="chkRing20" checked /> 外扩 20 km 环</label>
+          <label class="check-item"><input type="checkbox" id="chkRing25" checked /> 外扩 25 km 环</label>
+          <label class="check-item"><input type="checkbox" id="chkRing50" checked /> 外扩 50 km 环</label>
+          <label class="check-item"><input type="checkbox" id="chkShore" checked /> 真实库岸面 (Shore)</label>
+          <label class="check-item"><input type="checkbox" id="chkHuLine" checked /> 胡焕庸人口分界线</label>
+        </div>
+        <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border)">
+          <label class="check-item" style="font-size:11.8px;color:var(--text-primary);font-weight:600">
+            <input type="checkbox" id="chkKeep80" /> 仅保留 Keep80 边界稳健样本 (n = 889)
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">典型基准场址一键穿透</span>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="pill-btn" data-jump="5410">三峡水库 (5410)</button>
+          <button type="button" class="pill-btn" data-jump="5062">龙羊峡基准 (5062)</button>
+          <button type="button" class="pill-btn" data-jump="5306">丹江口 (5306)</button>
+          <button type="button" class="pill-btn" data-jump="5761">东莞松山湖 (GDP第1)</button>
+          <button type="button" class="pill-btn" data-jump="5189">北京密云 (5189)</button>
+          <button type="button" class="pill-btn" data-jump="5486">千岛湖 (5486)</button>
+          <button type="button" class="pill-btn" data-jump="5902">鸭绿江水丰 (界河)</button>
+          <button type="button" class="pill-btn" data-jump="overlap">郑州邻库重叠对</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center Dual-Canvas WebGIS Viewport -->
+    <section class="map-stage">
+      <canvas id="tileCanvas" class="map-canvas"></canvas>
+      <canvas id="vectorCanvas" class="map-canvas"></canvas>
+
+      <!-- Top-Left Basemap & Sidebar Controls -->
+      <div class="map-hud-tl">
+        <div class="hud-box">
+          <button type="button" id="btnToggleLeft" class="hud-btn" title="收起/展开左侧图层栏">☰ 图层栏</button>
+        </div>
+        <div class="hud-box">
+          <button type="button" class="hud-btn active" data-basemap="vector">学术矢量底图 (离线)</button>
+          <button type="button" class="hud-btn" data-basemap="satellite">Esri 全球高分卫星影像</button>
+          <button type="button" class="hud-btn" data-basemap="terrain">地形晕渲底图</button>
+        </div>
+      </div>
+
+      <!-- Top-Right Zoom & WGS84 Coordinates -->
+      <div class="map-hud-tr">
+        <div class="zoom-stack">
+          <button type="button" id="btnZoomIn" class="zoom-btn" title="放大">+</button>
+          <button type="button" id="btnZoomOut" class="zoom-btn" title="缩小">−</button>
+          <button type="button" id="btnZoomReset" class="zoom-btn" title="复位全国视图">全国</button>
+        </div>
+        <div class="coord-badge" id="coordBadge">104.200°E , 35.400°N  |  Z4.2</div>
+      </div>
+
+      <!-- Dynamic Legend & Scale Bar -->
+      <div class="map-legend">
+        <div id="legendContent"></div>
+        <div class="scale-bar-wrap">
+          <div class="scale-line" id="scaleLine"></div>
+          <span id="scaleLabel">500 km</span>
+        </div>
+      </div>
+
+      <!-- Bottom Temporal Evolution Player (1949 -> 2016) -->
+      <div class="timeline-bar">
+        <button type="button" id="btnPlayTl" class="btn-play">▶ 时空推演</button>
+        <div class="tl-year-readout">
+          <strong id="tlYearText">全部年代 (920座)</strong>
+          <span id="tlYearSub">含 140 座年份未详样本</span>
+        </div>
+        <div class="tl-slider-wrap">
+          <input type="range" id="tlSlider" class="tl-slider" min="1949" max="2017" step="1" value="2017" />
+          <div class="tl-ticks">
+            <span>1949</span>
+            <span>1960s 建库高峰</span>
+            <span>1980</span>
+            <span>2000s 库容跃升</span>
+            <span>2016</span>
+            <span>全部(含未知)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div class="map-tooltip" id="mapTooltip"></div>
+    </section>
+
+    <!-- Right Contextual Intelligence Drawer (4 Modes) -->
+    <aside class="right-drawer">
+      <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+      <div class="drawer-view active" id="view-overview">
+        <div class="ai-summary-box">
+          <div class="ai-summary-head">
+            <span>空间智能动态诊断摘要</span>
+            <span>实时联动</span>
+          </div>
+          <div id="aiDiagnosticText"></div>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">周边 20 km 人口与 GDP 双对数耦合散点</span>
+            <span class="card-tag">点击散点定位</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="scatterCanvas" class="chart-canvas"></canvas>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">多维空间统计排行与结构</span>
+            <div class="pill-row">
+              <button type="button" class="pill-btn active" data-ranktab="prov">各省库容</button>
+              <button type="button" class="pill-btn" data-ranktab="exposure">暴露度Top20</button>
+              <button type="button" class="pill-btn" data-ranktab="era">建库年代</button>
+            </div>
+          </div>
+          <div class="rank-list" id="rankListContainer"></div>
+        </section>
+      </div>
+
+      <!-- ==================== VIEW 2: SITE DIGITAL TWIN ==================== -->
+      <div class="drawer-view" id="view-site">
+        <div class="site-hero">
+          <div class="site-badges" id="siteBadges"></div>
+          <div class="site-name" id="siteName">三峡水库 · Three Gorges Dam</div>
+          <div class="site-meta-line" id="siteMeta"></div>
+          <div class="pill-row" style="margin-top:9px">
+            <button type="button" id="btnSiteSatellite" class="pill-btn active">🛰️ 卫星底图聚焦库岸</button>
+            <button type="button" id="btnSiteRing50" class="pill-btn">◎ 鸟瞰 50 km 全环带</button>
+            <button type="button" id="btnExportSite" class="pill-btn">⬇ 导出单库 JSON</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">水库总库容</div>
+            <div class="kpi-val" id="sCapVal">—</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px" id="sCapSub"></div>
+            <div class="pct-bar-track"><div class="pct-bar-fill" id="sCapBar"></div></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">外扩 20 km 人口</div>
+            <div class="kpi-val" id="sPopVal">—</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px" id="sPopSub"></div>
+            <div class="pct-bar-track"><div class="pct-bar-fill" id="sPopBar"></div></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">外扩 20 km GDP</div>
+            <div class="kpi-val" id="sGdpVal">—</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px" id="sGdpSub"></div>
+            <div class="pct-bar-track"><div class="pct-bar-fill" id="sGdpBar"></div></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">近岸 NDVI 与尺度差</div>
+            <div class="kpi-val" id="sNdviVal">—</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px" id="sNdviSub"></div>
+            <div class="pct-bar-track"><div class="pct-bar-fill" id="sNdviBar"></div></div>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">多尺度径向 NDVI 剖面（独立环带 vs 累计区）</span>
+            <span class="card-tag">0–10–25–50 km</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="ndviProfileCanvas" class="chart-canvas"></canvas>
+          </div>
+          <p id="siteNdviNote" style="font-size:11.2px;color:var(--text-secondary);margin-top:6px;line-height:1.45"></p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">五维人地特征指纹与相似场址推荐</span>
+            <span class="card-tag">特征空间最近邻</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="radarCanvas" class="chart-canvas"></canvas>
+          </div>
+          <div style="margin-top:7px">
+            <span style="font-size:11px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:5px">GeoAI 五维特征空间最相似水库（点击跳转对比）：</span>
+            <div class="pill-row" id="twinsRow"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== VIEW 3: GEOAI CLUSTERING ==================== -->
+      <div class="drawer-view" id="view-geoai">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">五维特征 PCA 降维双标图（Biplot）</span>
+            <button type="button" id="btnAllClusters" class="pill-btn" style="padding:2px 8px;font-size:10.8px">显示全部谱系</button>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="pcaCanvas" class="chart-canvas"></canvas>
+          </div>
+          <p style="font-size:11px;color:var(--text-muted);margin-top:5px;line-height:1.4">
+            基于标准化五维特征（log 人口密度、log 地均 GDP、近岸 V10、外环梯度 OuterDiff、log 总库容）执行 SVD 主成分分析（前两轴累计解释 <strong>65.1%</strong> 方差）与 K-Means++ 聚类。点击下方任一谱系卡片可双向刷选地图。
+          </p>
+        </section>
+
+        <div class="cluster-list" id="clusterList"></div>
+      </div>
+
+      <!-- ==================== VIEW 4: METHODOLOGY SANDBOX ==================== -->
+      <div class="drawer-view" id="view-lab">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">实验一：跨省水库归属口径敏感性与界河补判</span>
+            <span class="card-tag">7 省 8 库变化</span>
+          </div>
+          <div class="lab-switch-box">
+            <button type="button" class="lab-switch-btn active" data-provmode="dam">坝址点归属 (Prov)</button>
+            <button type="button" class="lab-switch-btn" data-provmode="area">最大库面归属差</button>
+            <button type="button" class="lab-switch-btn" data-provmode="border3">鸭绿江 3 库补判</button>
+          </div>
+          <table class="diff-table">
+            <thead>
+              <tr>
+                <th>变化省区</th>
+                <th>坝址归属(亿m³)</th>
+                <th>最大面归属</th>
+                <th>库容差 ΔCap</th>
+              </tr>
+            </thead>
+            <tbody id="changed7Body"></tbody>
+          </table>
+          <div style="margin-top:8px">
+            <span style="font-size:10.8px;color:var(--text-muted);display:block;margin-bottom:4px">归属省份发生改变的 8 座跨省水库（点击定位）：</span>
+            <div class="pill-row" id="shifted8Pills"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">实验二：邻库缓冲区重叠与逐库迭代机理</span>
+            <span class="card-tag">5271 ∩ 5273</span>
+          </div>
+          <p style="font-size:11.4px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px">
+            郑州西南郊 <strong>常庄水库 (5271)</strong> 与 <strong>尖岗水库 (5273)</strong> 外扩 20 km 缓冲圈均覆盖郑州市主城区，共享 <strong>1,677 个</strong>有效人口像元（重叠人口 <strong>427.05 万人</strong>，占单库统计值超 <strong>93.5%</strong>），证明必须按 GRAND_ID 逐库独立分区统计。
+          </p>
+          <button type="button" id="btnFlyOverlap" class="btn-nl-run" style="width:100%;justify-content:center;height:32px">
+            🔍 在地图上透视郑州邻库 20 km 重叠交集区 (Both20)
+          </button>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">实验三：WGS84 经纬网格跨纬度面积畸变实测</span>
+            <span class="card-tag">椭球修正</span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="latCurveCanvas" class="chart-canvas"></canvas>
+          </div>
+          <div id="latReadoutBox" style="font-size:11.2px;color:var(--text-secondary);margin-top:6px;line-height:1.5;background:var(--bg-subtle);padding:7px 9px;border-radius:7px;border:1px solid var(--border)"></div>
+          <div class="pill-row" style="margin-top:7px">
+            <button type="button" class="pill-btn" data-latsite="7230">黑龙江尼尔基 (48.5°N)</button>
+            <button type="button" class="pill-btn" data-latsite="4788">新疆卡浪古尔 (46.8°N)</button>
+            <button type="button" class="pill-btn" data-latsite="5062">青海龙羊峡 (36.1°N)</button>
+            <button type="button" class="pill-btn" data-latsite="5786">海南松涛 (19.3°N)</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <script src="data/hydroeye_data.js"></script>
+  <script src="js/nl2gis.js"></script>
+  <script src="js/map_engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
